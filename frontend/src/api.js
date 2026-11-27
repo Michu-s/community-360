@@ -1,4 +1,12 @@
-export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+function resolveApiUrl() {
+  const raw = (import.meta.env.VITE_API_URL || 'http://localhost:3000').trim().replace(/\/+$/, '');
+  if (!raw) return 'http://localhost:3000';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith('localhost') || raw.startsWith('127.0.0.1')) return `http://${raw}`;
+  return `https://${raw}`;
+}
+
+export const API_URL = resolveApiUrl();
 
 export async function apiFetch(path, { token, method = 'GET', body, onUnauthorized } = {}) {
   const headers = {};
@@ -17,7 +25,7 @@ export async function apiFetch(path, { token, method = 'GET', body, onUnauthoriz
       body: body !== undefined ? JSON.stringify(body) : undefined
     });
   } catch {
-    throw new Error('No se pudo conectar con el servidor backend (verifica que esté activo en el puerto 3000).');
+    throw new Error(`No se pudo conectar con el servidor backend en ${API_URL}. Verifica VITE_API_URL y que el backend esté activo.`);
   }
 
   if (res.status === 204) {
