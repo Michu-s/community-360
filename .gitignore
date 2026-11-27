@@ -1,0 +1,15 @@
+# Dependencias y compilados
+node_modules/
+dist/
+
+# Variables de entorno y secretos (nunca subir a GitHub)
+.env
+.env.*
+!.env.example
+
+# Logs y archivos temporales
+*.log
+.DS_Store
+
+# Privacidad: no publicar los CSV con datos personales en el repositorio público
+backend/data/*.csv

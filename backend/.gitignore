@@ -1,0 +1,6 @@
+node_modules/
+.env
+*.log
+.DS_Store
+# Datos originales: no publicar en repositorios
+/data/*.csv
