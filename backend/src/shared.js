@@ -9,14 +9,27 @@ const indexes = {
   rejected: `${PREFIX}idx:rechazados`
 };
 
-const client = createClient({ url: process.env.REDIS_URL });
-client.on('error', e => console.error('Redis:', e.message));
+const client = createClient({
+  url: process.env.REDIS_URL,
+  socket: {
+    connectTimeout: 10000,
+    reconnectStrategy: retries => Math.min(retries * 200, 3000)
+  }
+});
+let lastRedisError = null;
+client.on('error', e => {
+  lastRedisError = e.message;
+  console.error('Redis:', e.message);
+});
 
 async function connect() {
   if (!process.env.REDIS_URL) throw new Error('REDIS_URL obligatorio');
   if (!client.isOpen) await client.connect();
   await client.ping();
+  lastRedisError = null;
 }
+
+const getLastRedisError = () => lastRedisError;
 
 const get = async (kind, id) => {
   const r = await client.json.get(key(kind, id));
@@ -359,6 +372,7 @@ async function refreshStats() {
 module.exports = {
   client,
   connect,
+  getLastRedisError,
   key,
   indexes,
   get,
