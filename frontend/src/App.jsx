@@ -12,8 +12,7 @@ import {
   Pie,
   Cell,
   AreaChart,
-  Area,
-  Legend
+  Area
 } from 'recharts';
 import {
   Activity,
@@ -23,7 +22,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Copy,
   Database,
   Eye,
   EyeOff,
@@ -43,7 +41,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
-  Terminal,
   TrendingUp,
   Users,
   Wifi,
@@ -52,17 +49,49 @@ import {
 } from 'lucide-react';
 import { API_URL, apiFetch } from './api';
 
-const CHART_COLORS = ['#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#3b82f6', '#14b8a6'];
+const CHART_COLORS = [
+  '#6366f1',
+  '#06b6d4',
+  '#10b981',
+  '#f59e0b',
+  '#8b5cf6',
+  '#ec4899',
+  '#3b82f6',
+  '#14b8a6'
+];
 
 const TIPO_LABELS = {
   mensaje: 'Mensaje',
   comentario: 'Comentario',
   reaccion: 'Reacción',
-  respuesta_encuesta: 'Respuesta de Encuesta',
+  respuesta_encuesta: 'Encuesta',
   rsvp_evento: 'RSVP Evento'
 };
 
+const TEMA_LABELS = {
+  arte_comisiones: 'Arte y Comisiones',
+  eventos_convenciones: 'Eventos y Convenciones',
+  fursuits: 'Fursuits',
+  memes_humor: 'Memes y Humor',
+  musica: 'Música',
+  reglas_moderacion: 'Reglas y Moderación',
+  seguridad_privacidad: 'Seguridad y Privacidad',
+  videojuegos: 'Videojuegos'
+};
+
+const ESTATUS_LABELS = {
+  activo: 'Activo',
+  en_riesgo: 'En riesgo',
+  inactivo: 'Inactivo',
+  suspendido: 'Suspendido'
+};
+
 const FRANJAS_HORARIAS = ['00-03h', '04-07h', '08-11h', '12-15h', '16-19h', '20-23h'];
+
+function formatTema(tema) {
+  if (!tema) return 'General';
+  return TEMA_LABELS[tema] || tema.replace(/_/g, ' ');
+}
 
 function formatDateTime(iso) {
   if (!iso) return '—';
@@ -77,35 +106,24 @@ function formatDateTime(iso) {
   });
 }
 
-function formatDateShort(iso) {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('es-MX', {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit'
-  });
-}
-
 function SentimentBadge({ value }) {
   const num = Number(value ?? 0);
   if (num >= 0.25) {
     return (
-      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
         Positivo ({num.toFixed(2)})
       </span>
     );
   }
   if (num <= -0.25) {
     return (
-      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-rose-500/15 text-rose-300 border border-rose-500/30">
         Negativo ({num.toFixed(2)})
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-amber-500/15 text-amber-300 border border-amber-500/30">
       Neutral ({num.toFixed(2)})
     </span>
   );
@@ -121,7 +139,7 @@ function TipoBadge({ tipo }) {
   };
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap border ${
         styles[tipo] || styles.mensaje
       }`}
     >
@@ -138,7 +156,9 @@ function heatColor(val, max) {
 
 export default function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem('c360_token') || '');
-  const [adminUser, setAdminUser] = useState(() => sessionStorage.getItem('c360_user') || 'administrador');
+  const [adminUser, setAdminUser] = useState(
+    () => sessionStorage.getItem('c360_user') || 'administrador'
+  );
 
   // Login State
   const [loginUser, setLoginUser] = useState('');
@@ -152,7 +172,11 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Health & Real-time WebSocket State
-  const [redisHealth, setRedisHealth] = useState({ ok: false, redis: 'checking', redis_json: 'checking' });
+  const [redisHealth, setRedisHealth] = useState({
+    ok: false,
+    redis: 'checking',
+    redis_json: 'checking'
+  });
   const [socketConnected, setSocketConnected] = useState(false);
   const [realtimeEvents, setRealtimeEvents] = useState([]);
   const [highlightedInteractionId, setHighlightedInteractionId] = useState(null);
@@ -167,11 +191,11 @@ export default function App() {
     }, 4500);
   }, []);
 
-  // Main Statistics (from /api/estadisticas & Socket.IO)
+  // Main Statistics
   const [stats, setStats] = useState(null);
   const [statsLoading, setStatsLoading] = useState(false);
 
-  // Users Section State (/api/usuarios)
+  // Users Section State
   const [usersData, setUsersData] = useState({ total: 0, offset: 0, limit: 15, data: [] });
   const [usersLoading, setUsersLoading] = useState(false);
   const [userFilters, setUserFilters] = useState({
@@ -182,8 +206,13 @@ export default function App() {
     consentimiento: ''
   });
 
-  // Interactions Section State (/api/interacciones) - Read-only view updated via REST & Socket.IO
-  const [interactionsData, setInteractionsData] = useState({ total: 0, offset: 0, limit: 15, data: [] });
+  // Interactions Section State
+  const [interactionsData, setInteractionsData] = useState({
+    total: 0,
+    offset: 0,
+    limit: 15,
+    data: []
+  });
   const [interactionsLoading, setInteractionsLoading] = useState(false);
   const [interactionFilters, setInteractionFilters] = useState({
     search: '',
@@ -193,7 +222,7 @@ export default function App() {
     hasta: ''
   });
 
-  // Historical Analysis Section State (/api/historico)
+  // Historical Analysis Section State
   const [historicoData, setHistoricoData] = useState(null);
   const [historicoLoading, setHistoricoLoading] = useState(false);
   const [historicoFilters, setHistoricoFilters] = useState({
@@ -203,7 +232,7 @@ export default function App() {
     categoria: ''
   });
 
-  // Data Quality Section State (/api/calidad-datos)
+  // Data Quality Section State
   const [calidadData, setCalidadData] = useState(null);
   const [calidadLoading, setCalidadLoading] = useState(false);
   const [quarantineFilters, setQuarantineFilters] = useState({
@@ -245,7 +274,7 @@ export default function App() {
         const path = forceRefresh ? '/api/estadisticas?refresh=true' : '/api/estadisticas';
         const data = await apiFetch(path, { token, onUnauthorized: handleLogout });
         setStats(data);
-        if (forceRefresh) pushToast('Indicadores sincronizados desde RedisJSON.');
+        if (forceRefresh) pushToast('Indicadores actualizados correctamente.');
       } catch (e) {
         pushToast(e.message, 'error');
       } finally {
@@ -430,7 +459,6 @@ export default function App() {
     socket.on('disconnect', () => setSocketConnected(false));
     socket.on('connect_error', () => setSocketConnected(false));
 
-    // Recarga automática de datos en el frontend cuando se crea (POST), edita (PUT) o elimina (DELETE)
     socket.on('estadisticas:actualizadas', updatedStats => {
       setStats(updatedStats);
     });
@@ -442,7 +470,6 @@ export default function App() {
         setTimeout(() => setHighlightedInteractionId(null), 6000);
       }
 
-      // Actualización optimista inmediata en la tabla de interacciones antes de completar el re-fetch
       if (evt?.accion === 'PUT' && evt?.interaccion) {
         setInteractionsData(prev => ({
           ...prev,
@@ -467,7 +494,6 @@ export default function App() {
         }));
       }
 
-      // Recargar automáticamente todas las vistas, tablas, series históricas y tarjetas desde el backend
       if (latestRefreshRef.current) {
         latestRefreshRef.current(evt?.accion, evt?.id_interaccion, evt?.estadisticas);
       }
@@ -511,7 +537,7 @@ export default function App() {
     }
   };
 
-  // Data transformations for Recharts (100% derived from RedisJSON backend response)
+  // Data transformations for Recharts
   const chartPorCanal = useMemo(() => {
     if (!stats?.por_canal) return [];
     return Object.entries(stats.por_canal)
@@ -529,6 +555,11 @@ export default function App() {
       }))
       .sort((a, b) => b.valor - a.valor);
   }, [stats]);
+
+  const totalPorTipo = useMemo(
+    () => chartPorTipo.reduce((acc, item) => acc + item.valor, 0) || 1,
+    [chartPorTipo]
+  );
 
   const chartPorInteres = useMemo(() => {
     if (!stats?.por_interes) return [];
@@ -601,14 +632,22 @@ export default function App() {
       .sort((a, b) => b.valor - a.valor);
   }, [activeHist]);
 
+  const totalPorDispositivo = useMemo(
+    () => histPorDispositivo.reduce((acc, item) => acc + item.valor, 0) || 1,
+    [histPorDispositivo]
+  );
+
   const histPorTema = useMemo(() => {
     if (!activeHist?.por_tema) return [];
     return Object.entries(activeHist.por_tema)
-      .map(([nombre, valor]) => ({ nombre, valor }))
+      .map(([key, valor]) => ({
+        key,
+        nombre: formatTema(key),
+        valor
+      }))
       .sort((a, b) => b.valor - a.valor);
   }, [activeHist]);
 
-  // Filter catalogs derived from real RedisJSON stats
   const plataformasList = useMemo(() => {
     const s = new Set([
       ...Object.keys(stats?.por_canal || {}),
@@ -625,11 +664,11 @@ export default function App() {
   if (!token) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-2xl p-8 shadow-2xl relative overflow-hidden">
+        <div className="w-full max-w-md bg-slate-900/85 backdrop-blur-xl border border-slate-800 rounded-2xl p-8 shadow-2xl relative overflow-hidden">
           <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-indigo-500 via-cyan-400 to-violet-500" />
 
           <div className="flex items-center gap-3.5 mb-6">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30 shrink-0">
               <Layers size={24} />
             </div>
             <div>
@@ -670,7 +709,7 @@ export default function App() {
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Usuario
+                Usuario o Correo Institucional
               </label>
               <input
                 type="text"
@@ -722,7 +761,7 @@ export default function App() {
   }
 
   const navItems = [
-    { id: 'inicio', label: 'Inicio', subtitle: 'KPIs & Tiempo Real', icon: Home },
+    { id: 'inicio', label: 'Inicio', subtitle: 'Resumen & Tiempo Real', icon: Home },
     {
       id: 'usuarios',
       label: 'Usuarios',
@@ -750,7 +789,7 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen flex bg-[#060913] text-slate-100">
+    <div className="h-screen overflow-hidden flex bg-[#060913] text-slate-100">
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
@@ -759,17 +798,17 @@ export default function App() {
         />
       )}
 
-      {/* SIDEBAR MENU */}
+      {/* SIDEBAR MENU (Fixed height, never overlaps content) */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-72 bg-slate-950/95 border-r border-slate-800/80 flex flex-col justify-between transition-transform duration-200 ${
+        className={`fixed lg:static inset-y-0 left-0 z-50 w-72 shrink-0 h-screen bg-slate-950/95 border-r border-slate-800/80 flex flex-col justify-between transition-transform duration-200 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        <div>
+        <div className="overflow-y-auto">
           {/* Brand Header */}
           <div className="p-5 border-b border-slate-800/80 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/25">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 shrink-0">
                 <Layers size={20} />
               </div>
               <div>
@@ -793,7 +832,7 @@ export default function App() {
           <div className="mx-4 mt-4 p-3.5 rounded-xl bg-slate-900/80 border border-slate-800/90 space-y-2 text-xs">
             <div className="flex items-center justify-between">
               <span className="text-slate-400 flex items-center gap-1.5">
-                <Database size={13} className="text-indigo-400" /> RedisJSON
+                <Database size={13} className="text-indigo-400" /> Base de Datos
               </span>
               <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400">
                 <span
@@ -801,7 +840,7 @@ export default function App() {
                     redisHealth.ok ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'
                   }`}
                 />
-                {redisHealth.ok ? 'Railway Online' : 'Offline'}
+                {redisHealth.ok ? 'En línea' : 'Sin conexión'}
               </span>
             </div>
 
@@ -812,14 +851,14 @@ export default function App() {
                 ) : (
                   <WifiOff size={13} className="text-rose-400" />
                 )}
-                Socket.IO
+                Tiempo Real
               </span>
               <span
                 className={`font-semibold ${
                   socketConnected ? 'text-cyan-300' : 'text-rose-400'
                 }`}
               >
-                {socketConnected ? 'Conectado (En Vivo)' : 'Reconectando...'}
+                {socketConnected ? 'Conectado' : 'Reconectando...'}
               </span>
             </div>
           </div>
@@ -846,14 +885,16 @@ export default function App() {
                         : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/70 border border-transparent'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <Icon
                         size={18}
-                        className={active ? 'text-indigo-400' : 'text-slate-400'}
+                        className={`shrink-0 ${active ? 'text-indigo-400' : 'text-slate-400'}`}
                       />
-                      <div>
-                        <div className="text-sm font-semibold leading-tight">{item.label}</div>
-                        <div className="text-[11px] text-slate-400">{item.subtitle}</div>
+                      <div className="truncate">
+                        <div className="text-sm font-semibold leading-tight truncate">
+                          {item.label}
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate">{item.subtitle}</div>
                       </div>
                     </div>
                   </button>
@@ -864,16 +905,14 @@ export default function App() {
         </div>
 
         {/* Sidebar Footer: Admin Profile & Logout */}
-        <div className="p-4 border-t border-slate-800/80 bg-slate-950/60">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-300 font-bold text-xs">
-                AD
-              </div>
-              <div>
-                <div className="text-xs font-bold text-white">{adminUser}</div>
-                <div className="text-[11px] text-slate-400">Rol: Administrador JWT</div>
-              </div>
+        <div className="p-4 border-t border-slate-800/80 bg-slate-950/60 shrink-0">
+          <div className="flex items-center gap-2.5 mb-3 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-300 font-bold text-xs shrink-0">
+              AD
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white truncate">{adminUser}</div>
+              <div className="text-[11px] text-slate-400 truncate">Administrador</div>
             </div>
           </div>
           <button
@@ -881,30 +920,30 @@ export default function App() {
             className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-rose-500/15 text-slate-300 hover:text-rose-300 border border-slate-800 hover:border-rose-500/30 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
           >
             <LogOut size={14} />
-            <span>Cerrar Sesión Segura</span>
+            <span>Cerrar Sesión</span>
           </button>
         </div>
       </aside>
 
-      {/* MAIN CONTENT AREA */}
-      <div className="flex-1 flex flex-col min-w-0">
+      {/* MAIN CONTENT AREA (Scrolls independently) */}
+      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto">
         {/* Top Navbar */}
-        <header className="sticky top-0 z-30 bg-slate-950/80 backdrop-blur-md border-b border-slate-800/80 px-6 py-3.5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80 px-6 py-3.5 flex items-center justify-between gap-4 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300"
+              className="lg:hidden p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 shrink-0"
             >
               <Menu size={18} />
             </button>
-            <div>
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                {navItems.find(n => n.id === activeSection)?.label}
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-white flex items-center gap-2.5 flex-wrap">
+                <span>{navItems.find(n => n.id === activeSection)?.label}</span>
                 <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
                   Datos en Tiempo Real
                 </span>
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-400 truncate">
                 Última actualización:{' '}
                 <span className="mono text-slate-300">
                   {formatDateTime(stats?.actualizado_en)}
@@ -913,7 +952,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 shrink-0">
             {realtimeEvents.length > 0 && (
               <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
                 <Radio size={14} className="animate-ping" />
@@ -934,120 +973,121 @@ export default function App() {
 
         {/* Page Content */}
         <main className="p-6 space-y-6 max-w-[1440px] w-full mx-auto">
-          {/* GLOBAL KPI CARDS */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800/90 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                <span>Total de Usuarios</span>
-                <div className="p-2 rounded-lg bg-indigo-500/15 text-indigo-400">
-                  <Users size={18} />
-                </div>
-              </div>
-              <div className="my-2 text-3xl font-extrabold text-white">
-                {stats ? stats.usuarios.toLocaleString('es-MX') : '—'}
-              </div>
-              <div className="text-xs text-slate-400 flex items-center justify-between">
-                <span className="text-emerald-400 font-semibold">
-                  {stats?.consentimiento_privacidad?.con_consentimiento ?? 0} con geolocalización
-                </span>
-                <span>
-                  {stats?.consentimiento_privacidad?.sin_consentimiento_protegidos ?? 0} protegidos
-                </span>
-              </div>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800/90 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                <span>Interacciones Válidas</span>
-                <div className="p-2 rounded-lg bg-cyan-500/15 text-cyan-400">
-                  <MessageSquare size={18} />
-                </div>
-              </div>
-              <div className="my-2 text-3xl font-extrabold text-white">
-                {stats ? stats.interacciones.toLocaleString('es-MX') : '—'}
-              </div>
-              <div className="text-xs text-slate-400 flex items-center justify-between">
-                <span className="text-cyan-300 font-semibold">
-                  {stats?.participacion?.total_reacciones_interacciones?.toLocaleString('es-MX') ?? 0} reacciones
-                </span>
-                <span>
-                  Prom: {stats?.participacion?.promedio_reacciones_por_interaccion ?? 0} / inter.
-                </span>
-              </div>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800/90 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                <span>Usuarios Activos</span>
-                <div className="p-2 rounded-lg bg-emerald-500/15 text-emerald-400">
-                  <Activity size={18} />
-                </div>
-              </div>
-              <div className="my-2 flex items-baseline gap-2.5">
-                <span className="text-3xl font-extrabold text-white">
-                  {stats ? stats.usuarios_activos?.toLocaleString('es-MX') : '—'}
-                </span>
-                <span className="text-sm font-bold text-emerald-400">
-                  ({stats?.tasa_usuarios_activos ?? 0}%)
-                </span>
-              </div>
-              <div className="text-xs text-slate-400 flex items-center justify-between">
-                <span>Artistas: {stats?.usuarios_artistas ?? 0}</span>
-                <span>
-                  Con interacciones: {stats?.participacion?.usuarios_con_interacciones ?? 0}
-                </span>
-              </div>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800/90 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                <span>Nivel de Participación</span>
-                <div className="p-2 rounded-lg bg-violet-500/15 text-violet-400">
-                  <Sparkles size={18} />
-                </div>
-              </div>
-              <div className="my-2 flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-white">
-                  {stats?.participacion?.promedio_mensajes_30d ?? '—'}
-                </span>
-                <span className="text-xs text-slate-400 font-semibold">msgs / 30d prom.</span>
-              </div>
-              <div className="text-xs text-slate-400 flex items-center justify-between">
-                <span>
-                  Reacciones 30d: {stats?.participacion?.promedio_reacciones_30d ?? 0}
-                </span>
-                <span className="text-indigo-300 font-semibold">
-                  Sentimiento: {stats?.participacion?.sentimiento_promedio_interacciones ?? 0}
-                </span>
-              </div>
-            </div>
-          </section>
-
           {/* ===================================================================
-              SECCIÓN 1: INICIO (RESUMEN EJECUTIVO & TIEMPO REAL)
+              SECCIÓN 1: INICIO (RESUMEN EJECUTIVO, 4 KPIs & TIEMPO REAL)
              =================================================================== */}
           {activeSection === 'inicio' && (
             <div className="space-y-6">
-              {/* Row 1: BarChart (Interacciones por Plataforma) & Donut (Tipos de Actividad) */}
+              {/* 4 KPI CARDS (Exclusivos de la vista de Inicio) */}
+              <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800/90 flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                    <span>Total de Usuarios</span>
+                    <div className="p-2 rounded-lg bg-indigo-500/15 text-indigo-400">
+                      <Users size={18} />
+                    </div>
+                  </div>
+                  <div className="my-2 text-3xl font-extrabold text-white">
+                    {stats ? stats.usuarios.toLocaleString('es-MX') : '—'}
+                  </div>
+                  <div className="text-xs text-slate-400 flex items-center justify-between gap-2">
+                    <span className="text-emerald-400 font-semibold">
+                      {stats?.consentimiento_privacidad?.con_consentimiento ?? 0} con ubicación
+                    </span>
+                    <span>
+                      {stats?.consentimiento_privacidad?.sin_consentimiento_protegidos ?? 0} protegidos
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800/90 flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                    <span>Interacciones Válidas</span>
+                    <div className="p-2 rounded-lg bg-cyan-500/15 text-cyan-400">
+                      <MessageSquare size={18} />
+                    </div>
+                  </div>
+                  <div className="my-2 text-3xl font-extrabold text-white">
+                    {stats ? stats.interacciones.toLocaleString('es-MX') : '—'}
+                  </div>
+                  <div className="text-xs text-slate-400 flex items-center justify-between gap-2">
+                    <span className="text-cyan-300 font-semibold">
+                      {stats?.participacion?.total_reacciones_interacciones?.toLocaleString('es-MX') ?? 0} reacciones
+                    </span>
+                    <span>
+                      Prom: {stats?.participacion?.promedio_reacciones_por_interaccion ?? 0} / inter.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800/90 flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                    <span>Usuarios Activos</span>
+                    <div className="p-2 rounded-lg bg-emerald-500/15 text-emerald-400">
+                      <Activity size={18} />
+                    </div>
+                  </div>
+                  <div className="my-2 flex items-baseline gap-2.5">
+                    <span className="text-3xl font-extrabold text-white">
+                      {stats ? stats.usuarios_activos?.toLocaleString('es-MX') : '—'}
+                    </span>
+                    <span className="text-sm font-bold text-emerald-400">
+                      ({stats?.tasa_usuarios_activos ?? 0}%)
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-400 flex items-center justify-between gap-2">
+                    <span>Artistas: {stats?.usuarios_artistas ?? 0}</span>
+                    <span>
+                      Con actividad: {stats?.participacion?.usuarios_con_interacciones ?? 0}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800/90 flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                    <span>Nivel de Participación</span>
+                    <div className="p-2 rounded-lg bg-violet-500/15 text-violet-400">
+                      <Sparkles size={18} />
+                    </div>
+                  </div>
+                  <div className="my-2 flex items-baseline gap-2">
+                    <span className="text-3xl font-extrabold text-white">
+                      {stats?.participacion?.promedio_mensajes_30d ?? '—'}
+                    </span>
+                    <span className="text-xs text-slate-400 font-semibold">msgs / 30d prom.</span>
+                  </div>
+                  <div className="text-xs text-slate-400 flex items-center justify-between gap-2">
+                    <span>
+                      Reacciones 30d: {stats?.participacion?.promedio_reacciones_30d ?? 0}
+                    </span>
+                    <span className="text-indigo-300 font-semibold">
+                      Sentimiento: {stats?.participacion?.sentimiento_promedio_interacciones ?? 0}
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              {/* Row 1: BarChart (Interacciones por Plataforma) & Donut (Tipos de Actividad sin etiquetas encimadas) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* BarChart: Interacciones por Plataforma */}
                 <div className="lg:col-span-7 p-6 rounded-2xl bg-slate-900/75 border border-slate-800/90">
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <h3 className="text-base font-bold text-white flex items-center gap-2">
-                        <Globe size={18} className="text-cyan-400" />
-                        Interacciones por Plataforma (Canal)
-                      </h3>
-                      <p className="text-xs text-slate-400">
-                        Volumen de actividad validada en RedisJSON actualizada vía Socket.IO
-                      </p>
-                    </div>
+                  <div className="mb-4">
+                    <h3 className="text-base font-bold text-white flex items-center gap-2">
+                      <Globe size={18} className="text-cyan-400" />
+                      Interacciones por Plataforma (Canal)
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Volumen de participación distribuido por red social
+                    </p>
                   </div>
                   <div className="h-72">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={chartPorCanal} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
+                      <BarChart
+                        data={chartPorCanal}
+                        margin={{ top: 10, right: 20, left: -10, bottom: 5 }}
+                      >
                         <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                        <XAxis dataKey="nombre" stroke="#94a3b8" fontSize={12} />
+                        <XAxis dataKey="nombre" stroke="#94a3b8" fontSize={12} tickMargin={8} />
                         <YAxis stroke="#94a3b8" fontSize={12} />
                         <Tooltip
                           contentStyle={{
@@ -1067,54 +1107,79 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Donut Chart: Tipos de Actividad */}
-                <div className="lg:col-span-5 p-6 rounded-2xl bg-slate-900/75 border border-slate-800/90">
-                  <div className="mb-4">
+                {/* Donut Chart: Tipos de Actividad (Leyenda lateral limpia sin textos encimados) */}
+                <div className="lg:col-span-5 p-6 rounded-2xl bg-slate-900/75 border border-slate-800/90 flex flex-col justify-between">
+                  <div className="mb-3">
                     <h3 className="text-base font-bold text-white flex items-center gap-2">
                       <BarChart3 size={18} className="text-indigo-400" />
                       Distribución por Tipo de Actividad
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Proporción de mensajes, comentarios, reacciones y encuestas
+                      Proporción de mensajes, comentarios, reacciones, encuestas y RSVP
                     </p>
                   </div>
-                  <div className="h-72">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={chartPorTipo}
-                          dataKey="valor"
-                          nameKey="nombre"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={58}
-                          outerRadius={92}
-                          paddingAngle={4}
-                          label={({ nombre, percent }) =>
-                            `${nombre} (${(percent * 100).toFixed(0)}%)`
-                          }
-                          labelLine={false}
-                        >
-                          {chartPorTipo.map((_, idx) => (
-                            <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: '#0f172a',
-                            borderColor: '#334155',
-                            borderRadius: '12px',
-                            color: '#f8fafc'
-                          }}
-                        />
-                        <Legend />
-                      </PieChart>
-                    </ResponsiveContainer>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-4 my-auto">
+                    <div className="h-56">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={chartPorTipo}
+                            dataKey="valor"
+                            nameKey="nombre"
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={52}
+                            outerRadius={82}
+                            paddingAngle={4}
+                          >
+                            {chartPorTipo.map((_, idx) => (
+                              <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: '#0f172a',
+                              borderColor: '#334155',
+                              borderRadius: '12px',
+                              color: '#f8fafc'
+                            }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {chartPorTipo.map((item, idx) => {
+                        const pct = Math.round((item.valor / totalPorTipo) * 100);
+                        return (
+                          <div
+                            key={item.key}
+                            className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-slate-950/60 border border-slate-800/70"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{
+                                  backgroundColor: CHART_COLORS[idx % CHART_COLORS.length]
+                                }}
+                              />
+                              <span className="text-slate-200 font-medium truncate">
+                                {item.nombre}
+                              </span>
+                            </div>
+                            <span className="mono font-bold text-slate-300 ml-2 shrink-0">
+                              {item.valor} ({pct}%)
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Row 2: Tendencias de Intereses & Monitor Reactivo WebSocket (Postman) */}
+              {/* Row 2: Tendencias de Intereses & Actividad en Tiempo Real */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Tendencias de Intereses */}
                 <div className="lg:col-span-7 p-6 rounded-2xl bg-slate-900/75 border border-slate-800/90">
@@ -1124,7 +1189,7 @@ export default function App() {
                       Tendencias de Intereses en la Comunidad
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Distribución de los {stats?.usuarios ?? 1068} usuarios según su interés principal
+                      Distribución de los {stats?.usuarios ?? 1068} usuarios según su afinidad principal
                     </p>
                   </div>
                   <div className="h-72">
@@ -1132,11 +1197,17 @@ export default function App() {
                       <BarChart
                         data={chartPorInteres}
                         layout="vertical"
-                        margin={{ top: 5, right: 25, left: 35, bottom: 5 }}
+                        margin={{ top: 5, right: 24, left: 10, bottom: 5 }}
                       >
                         <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                         <XAxis type="number" stroke="#94a3b8" fontSize={12} />
-                        <YAxis dataKey="nombre" type="category" stroke="#94a3b8" fontSize={11} width={120} />
+                        <YAxis
+                          dataKey="nombre"
+                          type="category"
+                          stroke="#cbd5e1"
+                          fontSize={11}
+                          width={145}
+                        />
                         <Tooltip
                           contentStyle={{
                             backgroundColor: '#0f172a',
@@ -1145,7 +1216,12 @@ export default function App() {
                             color: '#f8fafc'
                           }}
                         />
-                        <Bar dataKey="usuarios" name="Usuarios" fill="#10b981" radius={[0, 6, 6, 0]} />
+                        <Bar
+                          dataKey="usuarios"
+                          name="Usuarios"
+                          fill="#10b981"
+                          radius={[0, 6, 6, 0]}
+                        />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1168,25 +1244,25 @@ export default function App() {
                     </p>
 
                     {realtimeEvents.length === 0 ? (
-                      <div className="p-6 rounded-xl bg-slate-950/70 border border-slate-800/80 text-center space-y-2">
-                        <Activity size={24} className="mx-auto text-indigo-400" />
-                        <div className="text-xs font-semibold text-slate-300">
-                          Canal en tiempo real activo
+                      <div className="p-8 rounded-xl bg-slate-950/70 border border-slate-800/80 text-center space-y-2.5 my-4">
+                        <Activity size={26} className="mx-auto text-indigo-400" />
+                        <div className="text-xs font-semibold text-slate-200">
+                          Monitoreo en tiempo real activo
                         </div>
-                        <p className="text-[11px] text-slate-400">
-                          Los nuevos movimientos y actualizaciones aparecerán aquí de manera instantánea.
+                        <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
+                          Los nuevos registros, ediciones o eliminaciones aparecerán aquí de forma automática.
                         </p>
                       </div>
                     ) : (
-                      <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+                      <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
                         {realtimeEvents.map((ev, i) => (
                           <div
                             key={`${ev.id_interaccion}-${ev.emitido_en}-${i}`}
-                            className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between text-xs"
+                            className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-3 text-xs"
                           >
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
                               <span
-                                className={`px-2 py-0.5 rounded font-bold text-[11px] ${
+                                className={`px-2 py-0.5 rounded font-bold text-[11px] shrink-0 ${
                                   ev.accion === 'POST'
                                     ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                                     : ev.accion === 'PUT'
@@ -1194,21 +1270,29 @@ export default function App() {
                                     : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
                                 }`}
                               >
-                                {ev.accion === 'POST' ? 'Nuevo' : ev.accion === 'PUT' ? 'Editado' : 'Eliminado'}
+                                {ev.accion === 'POST'
+                                  ? 'Nuevo'
+                                  : ev.accion === 'PUT'
+                                  ? 'Editado'
+                                  : 'Eliminado'}
                               </span>
-                              <div>
-                                <div className="font-bold text-white">
+                              <div className="min-w-0">
+                                <div className="font-bold text-white truncate">
                                   {ev.interaccion?.canal || 'Comunidad'}{' '}
                                   <span className="text-slate-400 font-normal">
-                                    • {TIPO_LABELS[ev.interaccion?.tipo] || ev.interaccion?.tipo || 'Actividad'}
+                                    •{' '}
+                                    {TIPO_LABELS[ev.interaccion?.tipo] ||
+                                      ev.interaccion?.tipo ||
+                                      'Actividad'}
                                   </span>
                                 </div>
-                                <div className="text-[11px] text-slate-400 truncate max-w-[210px]">
-                                  {ev.interaccion?.texto || 'Actualización de interacción registrada'}
+                                <div className="text-[11px] text-slate-400 truncate">
+                                  {ev.interaccion?.texto ||
+                                    'Actualización de interacción registrada'}
                                 </div>
                               </div>
                             </div>
-                            <span className="text-[11px] text-slate-400 mono">
+                            <span className="text-[11px] text-slate-400 mono shrink-0">
                               {new Date(ev.emitido_en).toLocaleTimeString('es-MX')}
                             </span>
                           </div>
@@ -1226,7 +1310,7 @@ export default function App() {
              =================================================================== */}
           {activeSection === 'usuarios' && (
             <div className="space-y-6">
-              {/* Charts of User Demographics */}
+              {/* Charts of User Demographics (Horizontal bars for categories so labels never overlap) */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800/90">
                   <h3 className="text-sm font-bold text-white mb-1">
@@ -1235,12 +1319,22 @@ export default function App() {
                   <p className="text-xs text-slate-400 mb-3">
                     Red preferida declarada en el perfil
                   </p>
-                  <div className="h-56">
+                  <div className="h-60">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={chartPorPlataformaUsuario}>
+                      <BarChart
+                        data={chartPorPlataformaUsuario}
+                        layout="vertical"
+                        margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
+                      >
                         <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                        <XAxis dataKey="nombre" stroke="#94a3b8" fontSize={11} />
-                        <YAxis stroke="#94a3b8" fontSize={11} />
+                        <XAxis type="number" stroke="#94a3b8" fontSize={11} />
+                        <YAxis
+                          dataKey="nombre"
+                          type="category"
+                          stroke="#cbd5e1"
+                          fontSize={11}
+                          width={85}
+                        />
                         <Tooltip
                           contentStyle={{
                             backgroundColor: '#0f172a',
@@ -1248,7 +1342,12 @@ export default function App() {
                             borderRadius: '10px'
                           }}
                         />
-                        <Bar dataKey="usuarios" fill="#6366f1" radius={[5, 5, 0, 0]} />
+                        <Bar
+                          dataKey="usuarios"
+                          name="Usuarios"
+                          fill="#6366f1"
+                          radius={[0, 5, 5, 0]}
+                        />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1261,12 +1360,22 @@ export default function App() {
                   <p className="text-xs text-slate-400 mb-3">
                     Distribución de perfiles por especie fursona
                   </p>
-                  <div className="h-56">
+                  <div className="h-60">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={chartPorEspecie}>
+                      <BarChart
+                        data={chartPorEspecie}
+                        layout="vertical"
+                        margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
+                      >
                         <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                        <XAxis dataKey="nombre" stroke="#94a3b8" fontSize={11} />
-                        <YAxis stroke="#94a3b8" fontSize={11} />
+                        <XAxis type="number" stroke="#94a3b8" fontSize={11} />
+                        <YAxis
+                          dataKey="nombre"
+                          type="category"
+                          stroke="#cbd5e1"
+                          fontSize={11}
+                          width={95}
+                        />
                         <Tooltip
                           contentStyle={{
                             backgroundColor: '#0f172a',
@@ -1274,7 +1383,12 @@ export default function App() {
                             borderRadius: '10px'
                           }}
                         />
-                        <Bar dataKey="usuarios" fill="#06b6d4" radius={[5, 5, 0, 0]} />
+                        <Bar
+                          dataKey="usuarios"
+                          name="Usuarios"
+                          fill="#06b6d4"
+                          radius={[0, 5, 5, 0]}
+                        />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1287,11 +1401,14 @@ export default function App() {
                   <p className="text-xs text-slate-400 mb-3">
                     Segmentación demográfica validada
                   </p>
-                  <div className="h-56">
+                  <div className="h-60">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={chartPorEdad}>
+                      <BarChart
+                        data={chartPorEdad}
+                        margin={{ top: 10, right: 15, left: -10, bottom: 5 }}
+                      >
                         <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                        <XAxis dataKey="rango" stroke="#94a3b8" fontSize={11} />
+                        <XAxis dataKey="rango" stroke="#cbd5e1" fontSize={11} tickMargin={6} />
                         <YAxis stroke="#94a3b8" fontSize={11} />
                         <Tooltip
                           contentStyle={{
@@ -1300,7 +1417,12 @@ export default function App() {
                             borderRadius: '10px'
                           }}
                         />
-                        <Bar dataKey="usuarios" fill="#8b5cf6" radius={[5, 5, 0, 0]} />
+                        <Bar
+                          dataKey="usuarios"
+                          name="Usuarios"
+                          fill="#8b5cf6"
+                          radius={[5, 5, 0, 0]}
+                        />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1337,7 +1459,7 @@ export default function App() {
                         loadUsers(0, next);
                       }}
                       placeholder="Buscar por ID, alias, especie, país..."
-                      className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-indigo-500"
+                      className="w-full h-10 pl-9 pr-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-indigo-500"
                     />
                   </div>
 
@@ -1348,7 +1470,7 @@ export default function App() {
                       setUserFilters(next);
                       loadUsers(0, next);
                     }}
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
+                    className="h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
                   >
                     <option value="">Todas las plataformas</option>
                     {plataformasList.map(p => (
@@ -1365,7 +1487,7 @@ export default function App() {
                       setUserFilters(next);
                       loadUsers(0, next);
                     }}
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
+                    className="h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
                   >
                     <option value="">Todos los intereses</option>
                     {interesesList.map(i => (
@@ -1382,12 +1504,12 @@ export default function App() {
                       setUserFilters(next);
                       loadUsers(0, next);
                     }}
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
+                    className="h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
                   >
                     <option value="">Cualquier estatus</option>
                     <option value="activo">Activo</option>
+                    <option value="en_riesgo">En riesgo</option>
                     <option value="inactivo">Inactivo</option>
-                    <option value="suspendido">Suspendido</option>
                   </select>
 
                   <select
@@ -1397,7 +1519,7 @@ export default function App() {
                       setUserFilters(next);
                       loadUsers(0, next);
                     }}
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
+                    className="h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
                   >
                     <option value="">Consentimiento (Todos)</option>
                     <option value="si">Consentimiento: Sí</option>
@@ -1410,60 +1532,62 @@ export default function App() {
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-950/90 text-slate-400 uppercase tracking-wider">
                       <tr>
-                        <th className="py-3 px-4">ID</th>
-                        <th className="py-3 px-4">Alias</th>
-                        <th className="py-3 px-4">Especie &amp; Interés</th>
-                        <th className="py-3 px-4">Plataforma</th>
-                        <th className="py-3 px-4">Actividad 30d</th>
-                        <th className="py-3 px-4">Sentimiento</th>
-                        <th className="py-3 px-4">Estatus</th>
-                        <th className="py-3 px-4">Consentimiento</th>
-                        <th className="py-3 px-4">Geolocalización en RedisJSON</th>
+                        <th className="py-3 px-4 whitespace-nowrap">ID</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Alias</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Especie &amp; Interés</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Plataforma</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Actividad 30d</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Sentimiento</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Estatus</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Consentimiento</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Geolocalización</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60">
                       {usersData.data.map(u => (
                         <tr key={u.id_usuario} className="hover:bg-indigo-500/5">
-                          <td className="py-3 px-4 mono font-bold text-cyan-300">
+                          <td className="py-3 px-4 mono font-bold text-cyan-300 whitespace-nowrap">
                             {u.id_usuario}
                           </td>
-                          <td className="py-3 px-4 font-semibold text-white">
-                            {u.alias}
+                          <td className="py-3 px-4 font-semibold text-white whitespace-nowrap">
+                            <span>{u.alias}</span>
                             {u.es_artista && (
                               <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
                                 Artista
                               </span>
                             )}
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 whitespace-nowrap">
                             <div className="font-semibold text-slate-200">{u.especie_fursona}</div>
                             <div className="text-slate-400">
                               {u.interes_principal} • {u.rango_edad}
                             </div>
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 whitespace-nowrap">
                             <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-200 font-semibold">
                               {u.plataforma_principal}
                             </span>
                           </td>
-                          <td className="py-3 px-4 mono text-slate-300">
+                          <td className="py-3 px-4 mono text-slate-300 whitespace-nowrap">
                             {u.mensajes_30d} msgs / {u.reacciones_30d} reac
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 whitespace-nowrap">
                             <SentimentBadge value={u.sentimiento_promedio} />
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 whitespace-nowrap">
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                                 u.estatus === 'activo'
                                   ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                                  : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                  : u.estatus === 'en_riesgo'
+                                  ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                  : 'bg-slate-700/40 text-slate-300 border border-slate-600/40'
                               }`}
                             >
-                              {u.estatus}
+                              {ESTATUS_LABELS[u.estatus] || u.estatus}
                             </span>
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 whitespace-nowrap">
                             {u.consentimiento_datos === 'si' ? (
                               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                                 Sí
@@ -1474,15 +1598,15 @@ export default function App() {
                               </span>
                             )}
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 whitespace-nowrap">
                             {u.consentimiento_datos === 'si' && (u.pais || u.ciudad) ? (
                               <span className="text-slate-200">
                                 {[u.ciudad, u.estado, u.pais].filter(Boolean).join(', ')}
                               </span>
                             ) : (
-                              <span className="text-slate-500 italic flex items-center gap-1">
-                                <ShieldAlert size={13} className="text-rose-400" />
-                                Excluida por privacidad (ETL)
+                              <span className="text-slate-400 italic flex items-center gap-1.5">
+                                <ShieldAlert size={13} className="text-rose-400 shrink-0" />
+                                Excluida por privacidad
                               </span>
                             )}
                           </td>
@@ -1530,11 +1654,10 @@ export default function App() {
           )}
 
           {/* ===================================================================
-              SECCIÓN 3: INTERACCIONES (SOLO LECTURA REACTIVA - CRUD VÍA POSTMAN)
+              SECCIÓN 3: INTERACCIONES (SOLO LECTURA REACTIVA)
              =================================================================== */}
           {activeSection === 'interacciones' && (
             <div className="space-y-6">
-              {/* Filters & Table Panel */}
               <div className="p-6 rounded-2xl bg-slate-900/75 border border-slate-800/90">
                 <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
                   <div>
@@ -1581,7 +1704,7 @@ export default function App() {
                         loadInteractions(0, next);
                       }}
                       placeholder="ID, usuario, texto, etiqueta..."
-                      className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-indigo-500"
+                      className="w-full h-10 pl-9 pr-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-indigo-500"
                     />
                   </div>
 
@@ -1592,7 +1715,7 @@ export default function App() {
                       setInteractionFilters(next);
                       loadInteractions(0, next);
                     }}
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
+                    className="h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
                   >
                     <option value="">Todas las plataformas (Canal)</option>
                     {plataformasList.map(c => (
@@ -1609,13 +1732,13 @@ export default function App() {
                       setInteractionFilters(next);
                       loadInteractions(0, next);
                     }}
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
+                    className="h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
                   >
                     <option value="">Todas las categorías (Tipo)</option>
                     <option value="mensaje">Mensaje</option>
                     <option value="comentario">Comentario</option>
                     <option value="reaccion">Reacción</option>
-                    <option value="respuesta_encuesta">Respuesta de Encuesta</option>
+                    <option value="respuesta_encuesta">Encuesta</option>
                     <option value="rsvp_evento">RSVP Evento</option>
                   </select>
 
@@ -1627,7 +1750,7 @@ export default function App() {
                       setInteractionFilters(next);
                       loadInteractions(0, next);
                     }}
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
+                    className="h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
                     title="Fecha desde"
                   />
 
@@ -1639,7 +1762,7 @@ export default function App() {
                       setInteractionFilters(next);
                       loadInteractions(0, next);
                     }}
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
+                    className="h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
                     title="Fecha hasta"
                   />
                 </div>
@@ -1649,15 +1772,15 @@ export default function App() {
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-950/90 text-slate-400 uppercase tracking-wider">
                       <tr>
-                        <th className="py-3 px-4">ID Interacción</th>
-                        <th className="py-3 px-4">ID Usuario</th>
-                        <th className="py-3 px-4">Plataforma</th>
-                        <th className="py-3 px-4">Tipo</th>
-                        <th className="py-3 px-4">Tema &amp; Contenido</th>
-                        <th className="py-3 px-4">Sentimiento</th>
-                        <th className="py-3 px-4">Reacciones</th>
-                        <th className="py-3 px-4">Etiquetas (JSON Array)</th>
-                        <th className="py-3 px-4">Fecha / Hora</th>
+                        <th className="py-3 px-4 whitespace-nowrap">ID Interacción</th>
+                        <th className="py-3 px-4 whitespace-nowrap">ID Usuario</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Plataforma</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Tipo</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Tema &amp; Contenido</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Sentimiento</th>
+                        <th className="py-3 px-4 whitespace-nowrap text-center">Reacciones</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Etiquetas</th>
+                        <th className="py-3 px-4 whitespace-nowrap">Fecha / Hora</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60">
@@ -1665,7 +1788,7 @@ export default function App() {
                         <tr>
                           <td colSpan={9} className="py-8 text-center text-slate-400">
                             {interactionsLoading
-                              ? 'Consultando interacciones en RedisJSON...'
+                              ? 'Cargando interacciones...'
                               : 'No hay interacciones que coincidan con los filtros seleccionados.'}
                           </td>
                         </tr>
@@ -1681,43 +1804,45 @@ export default function App() {
                                   : 'hover:bg-indigo-500/5'
                               }`}
                             >
-                              <td className="py-3 px-4 mono font-bold text-indigo-300">
+                              <td className="py-3 px-4 mono font-bold text-indigo-300 whitespace-nowrap">
                                 {item.id_interaccion}
                               </td>
-                              <td className="py-3 px-4 mono text-cyan-300">{item.id_usuario}</td>
-                              <td className="py-3 px-4">
+                              <td className="py-3 px-4 mono text-cyan-300 whitespace-nowrap">
+                                {item.id_usuario}
+                              </td>
+                              <td className="py-3 px-4 whitespace-nowrap">
                                 <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-200 font-semibold">
                                   {item.canal}
                                 </span>
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="py-3 px-4 whitespace-nowrap">
                                 <TipoBadge tipo={item.tipo} />
                               </td>
                               <td className="py-3 px-4 max-w-xs">
-                                <div className="font-semibold text-white">
-                                  {item.tema || 'General'}{' '}
+                                <div className="font-semibold text-white truncate">
+                                  {formatTema(item.tema)}{' '}
                                   <span className="text-[11px] text-slate-400 font-normal">
                                     ({item.idioma || 'es'} • {item.dispositivo || 'Web'} •{' '}
                                     {item.longitud_texto ?? 0} chars)
                                   </span>
                                 </div>
                                 <div className="text-slate-400 truncate" title={item.texto}>
-                                  {item.texto || '(Sin texto)'}
+                                  {item.texto || '(Reacción sin texto)'}
                                 </div>
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="py-3 px-4 whitespace-nowrap">
                                 <SentimentBadge value={item.sentimiento} />
                               </td>
-                              <td className="py-3 px-4 mono font-bold text-center text-slate-200">
+                              <td className="py-3 px-4 mono font-bold text-center text-slate-200 whitespace-nowrap">
                                 {item.reacciones_recibidas ?? 0}
                               </td>
-                              <td className="py-3 px-4 max-w-[180px]">
-                                <div className="flex flex-wrap gap-1">
+                              <td className="py-3 px-4">
+                                <div className="flex flex-wrap gap-1 min-w-[120px]">
                                   {Array.isArray(item.etiquetas) && item.etiquetas.length > 0 ? (
                                     item.etiquetas.map((t, idx) => (
                                       <span
                                         key={`${t}-${idx}`}
-                                        className="px-2 py-0.5 rounded bg-slate-800/90 text-slate-300 text-[11px]"
+                                        className="px-2 py-0.5 rounded bg-slate-800/90 text-slate-300 text-[11px] whitespace-nowrap"
                                       >
                                         #{t}
                                       </span>
@@ -1832,7 +1957,7 @@ export default function App() {
                         setHistoricoFilters(next);
                         loadHistorico(next);
                       }}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
                     />
                   </div>
 
@@ -1848,7 +1973,7 @@ export default function App() {
                         setHistoricoFilters(next);
                         loadHistorico(next);
                       }}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
                     />
                   </div>
 
@@ -1863,7 +1988,7 @@ export default function App() {
                         setHistoricoFilters(next);
                         loadHistorico(next);
                       }}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
                     >
                       <option value="">Todas las plataformas</option>
                       {plataformasList.map(p => (
@@ -1885,13 +2010,13 @@ export default function App() {
                         setHistoricoFilters(next);
                         loadHistorico(next);
                       }}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      className="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
                     >
                       <option value="">Todas las categorías</option>
                       <option value="mensaje">Mensaje</option>
                       <option value="comentario">Comentario</option>
                       <option value="reaccion">Reacción</option>
-                      <option value="respuesta_encuesta">Respuesta de Encuesta</option>
+                      <option value="respuesta_encuesta">Encuesta</option>
                       <option value="rsvp_evento">RSVP Evento</option>
                     </select>
                   </div>
@@ -1900,7 +2025,7 @@ export default function App() {
 
               {/* Historical Time Series Chart */}
               <div className="p-6 rounded-2xl bg-slate-900/75 border border-slate-800/90">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div>
                     <h3 className="text-base font-bold text-white flex items-center gap-2">
                       <TrendingUp size={18} className="text-cyan-400" />
@@ -1910,10 +2035,21 @@ export default function App() {
                       Comportamiento longitudinal calculado sobre {activeHist?.interacciones ?? 0} interacciones filtradas
                     </p>
                   </div>
+                  <div className="flex items-center gap-4 text-xs">
+                    <span className="flex items-center gap-1.5 text-slate-300 font-medium">
+                      <span className="w-3 h-3 rounded-full bg-indigo-500" /> Interacciones
+                    </span>
+                    <span className="flex items-center gap-1.5 text-slate-300 font-medium">
+                      <span className="w-3 h-3 rounded-full bg-cyan-400" /> Reacciones Recibidas
+                    </span>
+                  </div>
                 </div>
                 <div className="h-72">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={histSerieMensual} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
+                    <AreaChart
+                      data={histSerieMensual}
+                      margin={{ top: 10, right: 20, left: -10, bottom: 5 }}
+                    >
                       <defs>
                         <linearGradient id="colorInter" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="5%" stopColor="#6366f1" stopOpacity={0.5} />
@@ -1925,7 +2061,7 @@ export default function App() {
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                      <XAxis dataKey="periodo" stroke="#94a3b8" fontSize={12} />
+                      <XAxis dataKey="periodo" stroke="#94a3b8" fontSize={12} tickMargin={8} />
                       <YAxis stroke="#94a3b8" fontSize={12} />
                       <Tooltip
                         contentStyle={{
@@ -1934,7 +2070,6 @@ export default function App() {
                           borderRadius: '12px'
                         }}
                       />
-                      <Legend />
                       <Area
                         type="monotone"
                         dataKey="interacciones"
@@ -1968,7 +2103,7 @@ export default function App() {
                       Mapa de Calor: Día de la Semana × Franja Horaria
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Concentración horaria de interacciones reales en RedisJSON
+                      Concentración horaria de interacciones en la comunidad
                     </p>
                   </div>
 
@@ -1978,7 +2113,7 @@ export default function App() {
                         <tr className="text-slate-400">
                           <th className="py-2 px-2 text-left">Día</th>
                           {FRANJAS_HORARIAS.map(f => (
-                            <th key={f} className="py-2 px-2 text-center mono">
+                            <th key={f} className="py-2 px-1.5 text-center mono whitespace-nowrap">
                               {f}
                             </th>
                           ))}
@@ -1988,7 +2123,9 @@ export default function App() {
                       <tbody>
                         {histHeatmapDiaHora.map(row => (
                           <tr key={row.dia} className="border-t border-slate-800/60">
-                            <td className="py-2.5 px-2 font-bold text-slate-200">{row.dia}</td>
+                            <td className="py-2 px-2 font-bold text-slate-200 whitespace-nowrap">
+                              {row.dia}
+                            </td>
                             {FRANJAS_HORARIAS.map(f => {
                               const val = row[f] || 0;
                               return (
@@ -2005,7 +2142,7 @@ export default function App() {
                                 </td>
                               );
                             })}
-                            <td className="py-2.5 px-2 text-right mono font-bold text-indigo-300">
+                            <td className="py-2 px-2 text-right mono font-bold text-indigo-300">
                               {row.total}
                             </td>
                           </tr>
@@ -2032,19 +2169,27 @@ export default function App() {
                       <thead>
                         <tr className="text-slate-400">
                           <th className="py-2 px-2 text-left">Plataforma</th>
-                          <th className="py-2 px-2 text-center">Mensaje</th>
-                          <th className="py-2 px-2 text-center">Comentario</th>
-                          <th className="py-2 px-2 text-center">Reacción</th>
-                          <th className="py-2 px-2 text-center">Encuesta</th>
-                          <th className="py-2 px-2 text-center">RSVP</th>
+                          <th className="py-2 px-1.5 text-center">Mensaje</th>
+                          <th className="py-2 px-1.5 text-center">Comentario</th>
+                          <th className="py-2 px-1.5 text-center">Reacción</th>
+                          <th className="py-2 px-1.5 text-center">Encuesta</th>
+                          <th className="py-2 px-1.5 text-center">RSVP</th>
                           <th className="py-2 px-2 text-right">Total</th>
                         </tr>
                       </thead>
                       <tbody>
                         {histHeatmapCanalTipo.map(row => (
                           <tr key={row.canal} className="border-t border-slate-800/60">
-                            <td className="py-2.5 px-2 font-bold text-slate-200">{row.canal}</td>
-                            {['mensaje', 'comentario', 'reaccion', 'respuesta_encuesta', 'rsvp_evento'].map(k => {
+                            <td className="py-2 px-2 font-bold text-slate-200 whitespace-nowrap">
+                              {row.canal}
+                            </td>
+                            {[
+                              'mensaje',
+                              'comentario',
+                              'reaccion',
+                              'respuesta_encuesta',
+                              'rsvp_evento'
+                            ].map(k => {
                               const val = row[k] || 0;
                               return (
                                 <td key={k} className="p-1 text-center">
@@ -2060,7 +2205,7 @@ export default function App() {
                                 </td>
                               );
                             })}
-                            <td className="py-2.5 px-2 text-right mono font-bold text-cyan-300">
+                            <td className="py-2 px-2 text-right mono font-bold text-cyan-300">
                               {row.total}
                             </td>
                           </tr>
@@ -2071,7 +2216,7 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Additional Historical Breakdowns: Temas & Dispositivos */}
+              {/* Additional Historical Breakdowns: Temas (Horizontal bar chart so labels never collide!) & Dispositivos */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="p-6 rounded-2xl bg-slate-900/75 border border-slate-800/90">
                   <h3 className="text-base font-bold text-white mb-1">
@@ -2082,10 +2227,20 @@ export default function App() {
                   </p>
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={histPorTema}>
+                      <BarChart
+                        data={histPorTema}
+                        layout="vertical"
+                        margin={{ top: 5, right: 24, left: 10, bottom: 5 }}
+                      >
                         <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                        <XAxis dataKey="nombre" stroke="#94a3b8" fontSize={11} />
-                        <YAxis stroke="#94a3b8" fontSize={11} />
+                        <XAxis type="number" stroke="#94a3b8" fontSize={11} />
+                        <YAxis
+                          dataKey="nombre"
+                          type="category"
+                          stroke="#cbd5e1"
+                          fontSize={11}
+                          width={150}
+                        />
                         <Tooltip
                           contentStyle={{
                             backgroundColor: '#0f172a',
@@ -2093,46 +2248,79 @@ export default function App() {
                             borderRadius: '10px'
                           }}
                         />
-                        <Bar dataKey="valor" name="Interacciones" fill="#10b981" radius={[6, 6, 0, 0]} />
+                        <Bar
+                          dataKey="valor"
+                          name="Interacciones"
+                          fill="#10b981"
+                          radius={[0, 6, 6, 0]}
+                        />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                 </div>
 
-                <div className="p-6 rounded-2xl bg-slate-900/75 border border-slate-800/90">
-                  <h3 className="text-base font-bold text-white mb-1">
-                    Distribución por Dispositivo de Acceso
-                  </h3>
-                  <p className="text-xs text-slate-400 mb-4">
-                    Terminales utilizadas en las interacciones registradas
-                  </p>
-                  <div className="h-64">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={histPorDispositivo}
-                          dataKey="valor"
-                          nameKey="nombre"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={50}
-                          outerRadius={85}
-                          paddingAngle={4}
-                        >
-                          {histPorDispositivo.map((_, idx) => (
-                            <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: '#0f172a',
-                            borderColor: '#334155',
-                            borderRadius: '10px'
-                          }}
-                        />
-                        <Legend />
-                      </PieChart>
-                    </ResponsiveContainer>
+                <div className="p-6 rounded-2xl bg-slate-900/75 border border-slate-800/90 flex flex-col justify-between">
+                  <div>
+                    <h3 className="text-base font-bold text-white mb-1">
+                      Distribución por Dispositivo de Acceso
+                    </h3>
+                    <p className="text-xs text-slate-400 mb-3">
+                      Terminales utilizadas en las interacciones registradas
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-4 my-auto">
+                    <div className="h-56">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={histPorDispositivo}
+                            dataKey="valor"
+                            nameKey="nombre"
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={50}
+                            outerRadius={80}
+                            paddingAngle={4}
+                          >
+                            {histPorDispositivo.map((_, idx) => (
+                              <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: '#0f172a',
+                              borderColor: '#334155',
+                              borderRadius: '10px'
+                            }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {histPorDispositivo.map((item, idx) => {
+                        const pct = Math.round((item.valor / totalPorDispositivo) * 100);
+                        return (
+                          <div
+                            key={item.nombre}
+                            className="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-slate-950/60 border border-slate-800/70"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{
+                                  backgroundColor: CHART_COLORS[idx % CHART_COLORS.length]
+                                }}
+                              />
+                              <span className="text-slate-200 font-medium">{item.nombre}</span>
+                            </div>
+                            <span className="mono font-bold text-slate-300">
+                              {item.valor} ({pct}%)
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2140,12 +2328,12 @@ export default function App() {
           )}
 
           {/* ===================================================================
-              SECCIÓN 5: CALIDAD DE DATOS (ETL, CUARENTENA & EVIDENCIAS POSTMAN)
+              SECCIÓN 5: CALIDAD DE DATOS (GOBERNANZA & CUARENTENA)
              =================================================================== */}
           {activeSection === 'calidad' && (
             <div className="space-y-6">
-              {/* ETL Summary Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* ETL Summary Cards (Único panel de 4 tarjetas en esta vista) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800/90">
                   <div className="text-xs font-semibold text-slate-400 uppercase">
                     Registros CSV Recibidos
@@ -2163,16 +2351,16 @@ export default function App() {
 
                 <div className="p-5 rounded-2xl bg-slate-900/75 border border-slate-800/90">
                   <div className="text-xs font-semibold text-emerald-400 uppercase">
-                    Registros Aceptados en Redis
+                    Registros Aceptados
                   </div>
                   <div className="my-2 text-2xl font-extrabold text-white">
                     {(
                       (stats?.calidad_datos?.registros_aceptados?.usuarios ?? 1068) +
-                      (stats?.calidad_datos?.registros_aceptados?.interacciones ?? 201)
+                      (stats?.calidad_datos?.registros_aceptados?.interacciones ?? 207)
                     ).toLocaleString('es-MX')}
                   </div>
                   <div className="text-xs text-slate-400">
-                    {stats?.usuarios ?? 1068} usuarios y {stats?.interacciones ?? 201} interacciones
+                    {stats?.usuarios ?? 1068} usuarios y {stats?.interacciones ?? 207} interacciones
                   </div>
                 </div>
 
@@ -2183,7 +2371,8 @@ export default function App() {
                   <div className="my-2 text-2xl font-extrabold text-white">
                     {(
                       (stats?.calidad_datos?.transformaciones?.longitudes_corregidas ?? 144) +
-                      (stats?.calidad_datos?.transformaciones?.coordenadas_usuarios_completadas ?? 104) +
+                      (stats?.calidad_datos?.transformaciones?.coordenadas_usuarios_completadas ??
+                        104) +
                       (stats?.calidad_datos?.transformaciones?.etiquetas_completadas ?? 231) +
                       (stats?.calidad_datos?.transformaciones
                         ?.ubicaciones_omitidas_sin_consentimiento ?? 171)
@@ -2233,7 +2422,7 @@ export default function App() {
                         loadCalidad(next);
                       }}
                       placeholder="Buscar por ID de interacción o usuario..."
-                      className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
+                      className="h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
                     />
                     <select
                       value={quarantineFilters.motivo}
@@ -2242,7 +2431,7 @@ export default function App() {
                         setQuarantineFilters(next);
                         loadCalidad(next);
                       }}
-                      className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
+                      className="h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"
                     >
                       <option value="">Todos los motivos de rechazo</option>
                       {Object.entries(stats?.calidad_datos?.motivos_rechazo || {}).map(
@@ -2259,25 +2448,29 @@ export default function App() {
                     <table className="w-full text-left text-xs">
                       <thead className="bg-slate-950/90 text-slate-400 uppercase">
                         <tr>
-                          <th className="py-2.5 px-3">Folio</th>
-                          <th className="py-2.5 px-3">Origen</th>
-                          <th className="py-2.5 px-3">ID Registro</th>
-                          <th className="py-2.5 px-3">Usuario Ref.</th>
-                          <th className="py-2.5 px-3">Motivo de Cuarentena</th>
+                          <th className="py-2.5 px-3 whitespace-nowrap">Folio</th>
+                          <th className="py-2.5 px-3 whitespace-nowrap">Origen</th>
+                          <th className="py-2.5 px-3 whitespace-nowrap">ID Registro</th>
+                          <th className="py-2.5 px-3 whitespace-nowrap">Usuario Ref.</th>
+                          <th className="py-2.5 px-3 whitespace-nowrap">Motivo de Cuarentena</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/60">
                         {(calidadData?.cuarentena?.data || []).map(r => (
                           <tr key={r.id_registro} className="hover:bg-rose-500/5">
-                            <td className="py-2.5 px-3 mono text-slate-400">{r.id_registro}</td>
-                            <td className="py-2.5 px-3 capitalize">{r.tipo_origen}</td>
-                            <td className="py-2.5 px-3 mono font-bold text-rose-300">
+                            <td className="py-2.5 px-3 mono text-slate-400 whitespace-nowrap">
+                              {r.id_registro}
+                            </td>
+                            <td className="py-2.5 px-3 capitalize whitespace-nowrap">
+                              {r.tipo_origen}
+                            </td>
+                            <td className="py-2.5 px-3 mono font-bold text-rose-300 whitespace-nowrap">
                               {r.identificador}
                             </td>
-                            <td className="py-2.5 px-3 mono text-slate-300">
+                            <td className="py-2.5 px-3 mono text-slate-300 whitespace-nowrap">
                               {r.id_usuario || '—'}
                             </td>
-                            <td className="py-2.5 px-3">
+                            <td className="py-2.5 px-3 whitespace-nowrap">
                               <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 font-semibold text-[11px]">
                                 {r.motivo}
                               </span>
@@ -2346,50 +2539,51 @@ export default function App() {
                   </p>
 
                   <div className="space-y-3 text-xs">
-                    <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+                    <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3">
                       <div>
                         <div className="font-bold text-emerald-400">Privacidad Geográfica</div>
                         <div className="text-slate-400 text-[11px]">
                           Perfiles con ubicación excluida por falta de consentimiento
                         </div>
                       </div>
-                      <span className="text-base font-extrabold text-white mono">
+                      <span className="text-base font-extrabold text-white mono shrink-0">
                         {stats?.consentimiento_privacidad?.sin_consentimiento_protegidos ?? 171}
                       </span>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+                    <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3">
                       <div>
                         <div className="font-bold text-cyan-400">Coordenadas Imputadas</div>
                         <div className="text-slate-400 text-[11px]">
                           Perfiles con consentimiento completados por centroide de ciudad
                         </div>
                       </div>
-                      <span className="text-base font-extrabold text-white mono">
-                        {stats?.calidad_datos?.transformaciones?.coordenadas_usuarios_completadas ?? 104}
+                      <span className="text-base font-extrabold text-white mono shrink-0">
+                        {stats?.calidad_datos?.transformaciones?.coordenadas_usuarios_completadas ??
+                          104}
                       </span>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+                    <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3">
                       <div>
                         <div className="font-bold text-indigo-400">Normalización de Longitud</div>
                         <div className="text-slate-400 text-[11px]">
                           Interacciones con conteo de caracteres recalculado
                         </div>
                       </div>
-                      <span className="text-base font-extrabold text-white mono">
+                      <span className="text-base font-extrabold text-white mono shrink-0">
                         {stats?.calidad_datos?.transformaciones?.longitudes_corregidas ?? 144}
                       </span>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+                    <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3">
                       <div>
                         <div className="font-bold text-violet-400">Clasificación Semántica</div>
                         <div className="text-slate-400 text-[11px]">
                           Interacciones con etiquetas completadas según su tema
                         </div>
                       </div>
-                      <span className="text-base font-extrabold text-white mono">
+                      <span className="text-base font-extrabold text-white mono shrink-0">
                         {stats?.calidad_datos?.transformaciones?.etiquetas_completadas ?? 231}
                       </span>
                     </div>
