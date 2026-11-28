@@ -95,13 +95,10 @@ app.get('/health/redis', async (req, res) => {
       redis: pong === 'PONG' ? 'connected' : 'unavailable',
       redis_json: ok ? 'available' : 'unavailable'
     });
-  } catch (e) {
-    console.error('Redis health:', e.message);
+  } catch {
     res.status(503).json({
       ok: false,
-      redis: 'unavailable',
-      error: e.message,
-      last_error: getLastRedisError()
+      redis: 'unavailable'
     });
   }
 });
@@ -424,21 +421,15 @@ app.delete('/api/interacciones/:id', async (req, res) => {
 });
 
 app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).json({ error: 'Error interno' });
+  res.status(500).json({ error: 'Error interno del servidor' });
 });
 
 const PORT = Number(process.env.PORT) || 3000;
 server.listen(PORT, '0.0.0.0', () => {
-  console.log('API COMMUNITY 360 escuchando en puerto', PORT);
   connect()
     .then(async () => {
-      console.log('Hidratando caché desde RedisJSON...');
       await ensureHydrated(true);
       await refreshStats();
-      console.log('Caché RedisJSON hidratada correctamente.');
     })
-    .catch(e => {
-      console.error('Aviso: error inicial al conectar con Redis:', e.message);
-    });
+    .catch(() => {});
 });

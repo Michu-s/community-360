@@ -25,7 +25,7 @@ export async function apiFetch(path, { token, method = 'GET', body, onUnauthoriz
       body: body !== undefined ? JSON.stringify(body) : undefined
     });
   } catch {
-    throw new Error(`No se pudo conectar con el servidor backend en ${API_URL}. Verifica VITE_API_URL y que el backend esté activo.`);
+    throw new Error('No fue posible conectar con el servicio. Intenta nuevamente en unos momentos.');
   }
 
   if (res.status === 204) {
@@ -47,7 +47,7 @@ export async function apiFetch(path, { token, method = 'GET', body, onUnauthoriz
   }
 
   if (!res.ok) {
-    throw new Error(data?.error || `Error HTTP ${res.status}`);
+    throw new Error(data?.error || 'No se pudo completar la solicitud.');
   }
 
   return data;

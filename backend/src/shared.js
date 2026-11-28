@@ -19,7 +19,6 @@ const client = createClient({
 let lastRedisError = null;
 client.on('error', e => {
   lastRedisError = e.message;
-  console.error('Redis:', e.message);
 });
 
 async function connect() {
