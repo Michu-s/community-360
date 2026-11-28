@@ -104,16 +104,21 @@ app.get('/health/redis', async (req, res) => {
 });
 
 app.post('/api/auth/login', async (req, res) => {
-  const { usuario, password } = req.body || {};
-  if (typeof usuario !== 'string' || typeof password !== 'string') {
+  const { usuario, password, correo } = req.body || {};
+  const loginId = typeof usuario === 'string' && usuario.trim() ? usuario.trim() : typeof correo === 'string' ? correo.trim() : '';
+  if (!loginId || typeof password !== 'string') {
     return res.status(400).json({ error: 'Credenciales requeridas' });
   }
   await connect();
-  const admin = await get('admin', usuario);
+  let admin = await get('admin', loginId);
+  if (!admin && loginId.includes('@')) {
+    admin = await get('admin', loginId.split('@')[0]);
+  }
   if (!admin || !(await bcrypt.compare(password, admin.password_hash))) {
     return res.status(401).json({ error: 'Credenciales inválidas' });
   }
-  const token = jwt.sign({ sub: usuario, role: 'admin' }, JWT_SECRET, {
+  const subject = admin.usuario || loginId;
+  const token = jwt.sign({ sub: subject, correo: admin.correo || null, role: 'admin' }, JWT_SECRET, {
     expiresIn: '4h',
     algorithm: 'HS256'
   });

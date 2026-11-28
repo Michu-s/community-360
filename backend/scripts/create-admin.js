@@ -1,8 +1,44 @@
-const bcrypt=require('bcryptjs');
-const {connect,put,client}=require('../src/shared');
-(async()=>{
- const usuario=process.env.ADMIN_USER,password=process.env.ADMIN_PASSWORD;
- if(!usuario||!/^[a-zA-Z0-9_.-]{3,50}$/.test(usuario)||!password||password.length<12)throw Error('ADMIN_USER (3+ caracteres) y ADMIN_PASSWORD (12+ caracteres) requeridos');
- await connect();await put('admin',usuario,{usuario,password_hash:await bcrypt.hash(password,12),role:'admin',creado_en:new Date().toISOString()});
- console.log('Administrador creado correctamente (contraseña no mostrada)');
-})().catch(e=>{console.error(e.message);process.exitCode=1}).finally(async()=>{if(client.isOpen)await client.quit()});
+const bcrypt = require('bcryptjs');
+const { connect, put, client } = require('../src/shared');
+
+(async () => {
+  await connect();
+
+  // 1. Crear o actualizar usuario administrador principal si está definido en .env
+  const envUser = process.env.ADMIN_USER;
+  const envPass = process.env.ADMIN_PASSWORD;
+  if (envUser && envPass && envPass.length >= 12) {
+    const hash = await bcrypt.hash(envPass, 12);
+    await put('admin', envUser, {
+      usuario: envUser,
+      password_hash: hash,
+      role: 'admin',
+      creado_en: new Date().toISOString()
+    });
+  }
+
+  // 2. Crear usuario docente obligatorio para evaluación académica
+  const docenteUser = 'lizandro.reyes';
+  const docenteEmail = 'lizandro.reyes@utmetropolitana.edu.mx';
+  const docentePass = 'lizandr0_reye$';
+  const docenteHash = await bcrypt.hash(docentePass, 12);
+  const docenteDoc = {
+    usuario: docenteUser,
+    correo: docenteEmail,
+    password_hash: docenteHash,
+    role: 'admin',
+    creado_en: new Date().toISOString()
+  };
+
+  await put('admin', docenteUser, docenteDoc);
+  await put('admin', docenteEmail, docenteDoc);
+
+  console.log('Usuarios administradores verificados y creados en RedisJSON:', docenteUser, '|', docenteEmail);
+})()
+  .catch(e => {
+    console.error(e.message);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    if (client.isOpen) await client.quit();
+  });
